@@ -1,16 +1,19 @@
 // ==UserScript==
 // @name         Fragrantica – configurable junk pruner
 // @namespace    local.fragrantica.cleanup
-// @version      2.2.0
-// @description  Remove page elements by ID, class, or attribute, including dynamically inserted content.
-// @match        https://www.fragrantica.com/perfume/*
-// @match        https://fragrantica.com/perfume/*
+// @version      2.6.0
+// @description  Remove page elements by ID, class, attribute or content, including dynamically inserted content.
+// @include      /^https?:\/\/(www\.)?fragrantica\.[a-z]{2,}(\.[a-z]{2})?\/.*$/
 // @run-at       document-start
 // @grant        none
 // ==/UserScript==
 
 (() => {
     'use strict';
+
+    if (!/-\d+\.html$/.test(location.pathname)) return;
+
+    const DEBUG = false;
 
     const REMOVE_IDS = [
         { name: 'perfume-description-content', parents: 0 },
@@ -21,82 +24,102 @@
 
     const REMOVE_CLASSES = [
         { name: 'vue-slider', parents: 1 },
-        // { name: 'sidebar-promo', parents: 1 },
     ];
 
     const REMOVE_ATTRIBUTES = [
         { name: 'data-v-64fda441', parents: 2 },
+        { name: 'data-v-f98ac542', parents: 0 },
     ];
 
-    // Iframes whose surrounding .mb-6 block should be removed.
-    // idIframeSPA (Where To Buy) is intentionally kept.
     const REMOVE_IFRAME_IDS = [
         'idIframeAAA',
-        'idIframeMMM'
+        'idIframeMMM',
     ];
 
+    const REMOVE_BY_TEXT = [
+        { text: /^(news|nieuws)$/i, closest: '.mb-6', parents: 1 },
+        { text: /^(perfumers?|neuzen?)$/i, closest: '.mb-6', parents: 1 },
+    ];
+
+    const REMOVE_BY_LINK = [
+        { href: '/news/', closest: '.mb-6', parents: 1 },
+        { href: '/noses/', closest: '.mb-6', parents: 1 },
+    ];
 
     const RULES = [
-        ...REMOVE_IDS.map(({ name, parents = 0 }) => ({
-            selector: `#${CSS.escape(name)}`,
-            parents,
-        })),
-        ...REMOVE_CLASSES.map(({ name, parents = 0 }) => ({
-            selector: `.${CSS.escape(name)}`,
-            parents,
-        })),
-        ...REMOVE_ATTRIBUTES.map(({ name, parents = 0 }) => ({
-            selector: `[${CSS.escape(name)}]`,
-            parents,
-        })),
+        ...REMOVE_IDS.map(({ name, parents = 0 }) => ({ selector: `#${CSS.escape(name)}`, parents })),
+        ...REMOVE_CLASSES.map(({ name, parents = 0 }) => ({ selector: `.${CSS.escape(name)}`, parents })),
+        ...REMOVE_ATTRIBUTES.map(({ name, parents = 0 }) => ({ selector: `[${CSS.escape(name)}]`, parents })),
     ];
 
-    function removeWithAncestors(element, parents) {
-        let target = element;
-        for (let i = 0; i < parents; i++) {
-            const parent = target.parentElement;
-            // Never climb into <body> or <html>.
-            if (!parent || parent === document.body || parent === document.documentElement) break;
-            target = parent;
+    function resolveTarget(el, { closest, parents = 0 }) {
+        let target = closest ? el.closest(closest) : null;
+        if (!target) {
+            target = el;
+            for (let i = 0; i < parents; i++) {
+                const p = target.parentElement;
+                if (!p || p === document.body || p === document.documentElement) break;
+                target = p;
+            }
         }
-        target.remove();
+        return target;
+    }
+
+    function discard(el, rule) {
+        const target = resolveTarget(el, rule);
+        if (target === document.body || target === document.documentElement) return;
+        if (DEBUG) target.style.outline = '3px solid red';
+        else target.remove();
     }
 
     function applyRules(root) {
-        for (const { selector, parents } of RULES) {
-            if (root.matches(selector)) {
-                removeWithAncestors(root, parents);
+        for (const rule of RULES) {
+            if (root.matches(rule.selector)) {
+                discard(root, rule);
                 continue;
             }
-            for (const element of root.querySelectorAll(selector)) {
-                removeWithAncestors(element, parents);
+            for (const el of root.querySelectorAll(rule.selector)) discard(el, rule);
+        }
+    }
+
+    function applyContentRules(root) {
+        for (const rule of REMOVE_BY_TEXT) {
+            for (const h of root.querySelectorAll('h1,h2,h3,h4,h5,h6,[role="heading"]')) {
+                if (rule.text.test(h.textContent.trim())) discard(h, rule);
             }
+        }
+        for (const rule of REMOVE_BY_LINK) {
+            for (const a of root.querySelectorAll(`a[href*="${rule.href}"]`)) discard(a, rule);
         }
     }
 
     function removeUnwantedFrames(root) {
         const frames = root.matches('iframe') ? [root] : [];
         frames.push(...root.querySelectorAll('iframe'));
-
         for (const frame of frames) {
-            if (!REMOVE_IFRAME_IDS.includes(frame.id)) continue;
-            (frame.closest('.mb-6') || frame).remove();
+            if (REMOVE_IFRAME_IDS.includes(frame.id)) discard(frame, { closest: '.mb-6' });
         }
     }
 
     function prune(root) {
         if (!(root instanceof Element)) return;
         applyRules(root);
+        applyContentRules(root);
         removeUnwantedFrames(root);
     }
 
-    const observer = new MutationObserver(mutations => {
+    let timer;
+    function scheduleRescan() {
+        clearTimeout(timer);
+        timer = setTimeout(() => document.body && prune(document.body), 300);
+    }
+
+    new MutationObserver(mutations => {
         for (const mutation of mutations) {
             for (const node of mutation.addedNodes) prune(node);
         }
-    });
-
-    observer.observe(document, { childList: true, subtree: true });
+        scheduleRescan();
+    }).observe(document, { childList: true, subtree: true, characterData: true });
 
     if (document.documentElement) prune(document.documentElement);
 })();
