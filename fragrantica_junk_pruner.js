@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fragrantica – configurable junk pruner
 // @namespace    local.fragrantica.cleanup
-// @version      2.6.0
+// @version      2.7.0
 // @description  Remove page elements by ID, class, attribute or content, including dynamically inserted content.
 // @include      /^https?:\/\/(www\.)?fragrantica\.[a-z]{2,}(\.[a-z]{2})?\/.*$/
 // @run-at       document-start
@@ -26,9 +26,27 @@
         { name: 'vue-slider', parents: 1 },
     ];
 
+    const REMOVE_SELECTORS = [
+        { selector: 'footer', parents: 0 },
+    ];
+
     const REMOVE_ATTRIBUTES = [
         { name: 'data-v-64fda441', parents: 2 },
         { name: 'data-v-f98ac542', parents: 0 },
+        { name: 'footer', parents: 0 },
+        { name: 'data-freestar-ad', closest: '.fragrance-review-box', parents: 0 },
+    ];
+
+    const REMOVE_BY_TEXT = [
+        { text: /^(news)$/i, closest: '.mb-6', parents: 1 },
+        { text: /^(perfumers?)$/i, closest: '.mb-6', parents: 1 },
+        { text: /^(Sponsored?)$/i, closest: '.mb-6', parents: 1 },
+    ];
+
+    const REMOVE_BY_LINK = [
+        { href: '/news/', closest: '.mb-6', parents: 1 },
+        { href: '/noses/', closest: '.mb-6', parents: 1 },
+        { href: '/goto.php', parents: 2 },
     ];
 
     const REMOVE_IFRAME_IDS = [
@@ -36,20 +54,11 @@
         'idIframeMMM',
     ];
 
-    const REMOVE_BY_TEXT = [
-        { text: /^(news|nieuws)$/i, closest: '.mb-6', parents: 1 },
-        { text: /^(perfumers?|neuzen?)$/i, closest: '.mb-6', parents: 1 },
-    ];
-
-    const REMOVE_BY_LINK = [
-        { href: '/news/', closest: '.mb-6', parents: 1 },
-        { href: '/noses/', closest: '.mb-6', parents: 1 },
-    ];
-
     const RULES = [
         ...REMOVE_IDS.map(({ name, parents = 0 }) => ({ selector: `#${CSS.escape(name)}`, parents })),
         ...REMOVE_CLASSES.map(({ name, parents = 0 }) => ({ selector: `.${CSS.escape(name)}`, parents })),
-        ...REMOVE_ATTRIBUTES.map(({ name, parents = 0 }) => ({ selector: `[${CSS.escape(name)}]`, parents })),
+        ...REMOVE_ATTRIBUTES.map(({ name, parents = 0, closest }) => ({ selector: `[${CSS.escape(name)}]`, parents, closest })),
+        ...REMOVE_SELECTORS,
     ];
 
     function resolveTarget(el, { closest, parents = 0 }) {
