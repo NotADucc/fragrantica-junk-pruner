@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Fragrantica – configurable junk pruner
 // @namespace    local.fragrantica.cleanup
-// @version      2.7.3
+// @version      2.7.4
 
 // @description  Remove page elements by ID, class, attribute or content, including dynamically inserted content.
 // @homepageURL	https://github.com/NotADucc/fragrantica-junk-pruner
@@ -27,7 +27,7 @@
         { name: 'lang-seo-links', parents: 0 },
         { name: 'fragram-photos', parents: 1 },
         { name: 'newreview', parents: 0 },
-        { name: 'all-reviews', parents: 0 }, // makes popular fragrances less laggy
+        //{ name: 'all-reviews', parents: 0 }, // makes popular fragrances less laggy
     ];
 
     const REMOVE_CLASSES = [
@@ -136,7 +136,7 @@
             for (const node of mutation.addedNodes) prune(node);
         }
         scheduleRescan();
-    }).observe(document, { childList: true, subtree: true, characterData: true });
+    }).observe(document, { childList: true, subtree: true });
 
     if (document.documentElement) prune(document.documentElement);
 })();
