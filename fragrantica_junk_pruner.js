@@ -2,6 +2,9 @@
 // @name         Fragrantica – configurable junk pruner
 // @namespace    local.fragrantica.cleanup
 // @version      2.7.1
+// @updateURL    https://raw.githubusercontent.com/NotADucc/fragrantica-junk-pruner/main/fragrantica_junk_pruner.js
+// @downloadURL  https://raw.githubusercontent.com/NotADucc/fragrantica-junk-pruner/main/fragrantica_junk_pruner.js
+// @author       https://github.com/notaducc
 // @description  Remove page elements by ID, class, attribute or content, including dynamically inserted content.
 // @include      /^https?:\/\/(www\.)?fragrantica\.[a-z]{2,}(\.[a-z]{2})?\/.*$/
 // @run-at       document-start
